@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard | MentorBridge</title>
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body class="dashboard-body">
+  <div class="dashboard-wrapper">
+    <!-- TOP BAR -->
+    <header class="dash-header">
+      <div class="dash-left">
+        <span class="logo-mark">MB</span>
+        <span class="logo-text">MentorBridge</span>
+      </div>
+      <div class="dash-right">
+        <span id="studentNameLabel" class="student-name">Hi, Student 👋</span>
+        <button id="logoutBtn" class="ghost-btn small"
+                onclick="window.location.href='../index.html'">Logout</button>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="dash-main">
+      <section class="dash-hero-card">
+        <h2>Welcome to your mentor space ✨</h2>
+        <p>
+          Based on your skills and interests, we’ll recommend the best alumni for you.
+          Click the button below to fetch recommendations from the AI-powered backend.
+        </p>
+        <button id="getRecsBtn" class="primary-btn big">
+          Get Alumni Recommendations
+        </button>
+        <p id="statusMessage" class="message"></p>
+      </section>
+
+      <section class="dash-recs">
+        <h3>Recommended Alumni</h3>
+        <div id="recsContainer" class="recs-grid">
+          <!-- Cards will be injected here -->
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Email Mentor Modal -->
+  <div id="emailModal" class="modal hidden">
+    <div class="modal-content">
+      <h3>Email Mentor</h3>
+      <p id="emailMentorLabel" class="modal-subtitle"></p>
+
+      <input type="text" id="emailSubject" class="modal-input"
+             placeholder="Subject">
+
+      <textarea id="emailBody" class="modal-textarea"
+                rows="5"
+                placeholder="Write your message to the mentor..."></textarea>
+
+      <div class="modal-actions">
+        <button id="emailCancelBtn" class="ghost-btn small">Cancel</button>
+        <button id="emailSendBtn" class="primary-btn small">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // -----------------------------
+    // BASIC STUDENT + LOGOUT LOGIC
+    // -----------------------------
+    const studentId = localStorage.getItem("student_id");
+    const studentName = localStorage.getItem("student_name");
+
+    const nameLabel = document.getElementById("studentNameLabel");
+    if (studentName) {
+      nameLabel.textContent = `Hi, ${studentName} 👋`;
+    }
+
+    if (!studentId) {
+      alert("Please login first.");
+      window.location.href = "login.html";
+    }
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      localStorage.removeItem("student_id");
+      localStorage.removeItem("student_name");
+      localStorage.removeItem("feedback_alumni_id");
+      localStorage.removeItem("feedback_alumni_name");
+    });
+
+    // -----------------------------
+    // EMAIL MODAL ELEMENTS
+    // -----------------------------
+    const emailModal = document.getElementById("emailModal");
+    const emailMentorLabel = document.getElementById("emailMentorLabel");
+    const emailSubjectInput = document.getElementById("emailSubject");
+    const emailBodyInput = document.getElementById("emailBody");
+    const emailCancelBtn = document.getElementById("emailCancelBtn");
+    const emailSendBtn = document.getElementById("emailSendBtn");
+
+    let currentEmailAlumniName = null;
+    let currentEmailAlumniEmail = null;   // 👈 store target email
+
+    emailCancelBtn.addEventListener("click", () => {
+      emailModal.classList.add("hidden");
+    });
+
+    emailSendBtn.addEventListener("click", () => {
+      const subject = emailSubjectInput.value.trim();
+      const body = emailBodyInput.value.trim();
+
+      if (!subject || !body) {
+        alert("Please enter both subject and message.");
+        return;
+      }
+
+      // if alumni email known, use that; else fallback to constant inbox
+      const toAddress = currentEmailAlumniEmail || "mentor@example.com";
+
+      const fullBody =
+        `Hi ${currentEmailAlumniName},\n\n` +
+        body +
+        `\n\nRegards,\n${studentName || "A student from MentorBridge"}`;
+
+      const mailtoLink =
+        `mailto:${encodeURIComponent(toAddress)}` +
+        `?subject=${encodeURIComponent(subject)}` +
+        `&body=${encodeURIComponent(fullBody)}`;
+
+      window.location.href = mailtoLink;
+
+      emailModal.classList.add("hidden");
+      alert("Email sent scucessfully.");
+    });
+
+    // -----------------------------
+    // LOAD CONNECTION STATUS
+    // -----------------------------
+    async function loadConnectionStatus() {
+      try {
+        const resp = await fetch(`http://127.0.0.1:8000/connect/student/${studentId}`);
+        const requests = await resp.json();
+        console.log("Existing connection requests:", requests);
+
+        requests.forEach(req => {
+          const statusSpan = document.getElementById(`status-${req.alumni_id}`);
+          const connectBtn = document.querySelector(
+            `.connect-btn[data-alumni-id="${req.alumni_id}"]`
+          );
+
+          if (!statusSpan) return;
+
+          if (req.status === "Pending") {
+            statusSpan.textContent = "Pending";
+            statusSpan.className = "status-badge status-pending";
+            if (connectBtn) connectBtn.style.display = "none";
+          } else if (req.status === "Accepted") {
+            statusSpan.textContent = "Connected";
+            statusSpan.className = "status-badge status-accepted";
+            if (connectBtn) connectBtn.style.display = "none";
+
+            const chatBtn = document.querySelector(
+              `.chat-btn[data-alumni-id="${req.alumni_id}"]`
+            );
+            if (chatBtn) {
+              chatBtn.style.display = "inline-flex";
+            }
+          } else if (req.status === "Rejected") {
+            statusSpan.textContent = "Rejected";
+            statusSpan.className = "status-badge status-rejected";
+          }
+        });
+      } catch (err) {
+        console.error("Error loading connection status:", err);
+      }
+    }
+
+    // -----------------------------
+    // GET RECOMMENDATIONS
+    // -----------------------------
+    document.getElementById("getRecsBtn").addEventListener("click", async () => {
+      const statusMessage = document.getElementById("statusMessage");
+      const recsContainer = document.getElementById("recsContainer");
+
+      statusMessage.textContent = "Fetching recommendations from backend...";
+      statusMessage.style.color = "#ffffffc0";
+      recsContainer.innerHTML = "";
+
+      try {
+        const response = await fetch(
+          `http://127.0.0.1:8000/recommend/student/${studentId}?top_k=6`
+        );
+        const data = await response.json();
+        console.log("Recommendations:", data);
+
+        if (!Array.isArray(data) || data.length === 0) {
+          statusMessage.textContent = "No recommendations available yet.";
+          statusMessage.style.color = "orange";
+          return;
+        }
+
+        statusMessage.textContent = `Showing ${data.length} recommended alumni`;
+        statusMessage.style.color = "lightgreen";
+
+        data.forEach(alum => {
+          const card = document.createElement("div");
+          card.className = "alumni-card";
+
+          card.innerHTML = `
+            <div class="card-header">
+              <h4>${alum.name}</h4>
+              <span class="badge">${(alum.match_score * 100).toFixed(0)}% match</span>
+            </div>
+            <p class="role">${alum.current_role || "Role not specified"} @ ${alum.company || "Unknown"}</p>
+            <p class="domain">${alum.domain || "Domain not specified"}</p>
+            <p class="skills"><strong>Skills:</strong> ${alum.skills || "N/A"}</p>
+            <p class="reason"><strong>Reason:</strong> ${alum.reason}</p>
+            <p class="meta">
+              Batch: ${alum.graduation_year || "-"} · Dept: ${alum.department || "-"} · Location: ${alum.location || "-"}
+            </p>
+            <div style="margin-top:8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button class="ghost-btn small feedback-btn"
+                      data-alumni-id="${alum.id}"
+                      data-alumni-name="${alum.name}">
+                Give Feedback
+              </button>
+              <button class="primary-btn small connect-btn"
+                      data-alumni-id="${alum.id}"
+                      data-alumni-name="${alum.name}">
+                Connect
+              </button>
+              <button class="ghost-btn small chat-btn"
+                      data-alumni-id="${alum.id}"
+                      data-alumni-name="${alum.name}"
+                      style="display:none;">
+                Chat
+              </button>
+              <button class="ghost-btn small email-btn"
+                      data-alumni-id="${alum.id}"
+                      data-alumni-name="${alum.name}"
+                      data-alumni-email="${alum.email || ''}">
+                Email
+              </button>
+              <span class="status-badge" id="status-${alum.id}"></span>
+            </div>
+          `;
+
+          recsContainer.appendChild(card);
+        });
+
+        // FEEDBACK BUTTON HANDLERS
+        document.querySelectorAll(".feedback-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const alumniId = btn.getAttribute("data-alumni-id");
+            const alumniName = btn.getAttribute("data-alumni-name");
+
+            localStorage.setItem("feedback_alumni_id", alumniId);
+            localStorage.setItem("feedback_alumni_name", alumniName);
+
+            window.location.href = "feedback.html";
+          });
+        });
+
+        // CONNECT BUTTON HANDLERS
+        document.querySelectorAll(".connect-btn").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const alumniId = btn.getAttribute("data-alumni-id");
+            const alumniName = btn.getAttribute("data-alumni-name");
+            const statusSpan = document.getElementById(`status-${alumniId}`);
+
+            try {
+              btn.textContent = "Sending...";
+              btn.disabled = true;
+
+              const resp = await fetch("http://127.0.0.1:8000/connect/request", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  student_id: parseInt(studentId),
+                  alumni_id: parseInt(alumniId)
+                })
+              });
+
+              const result = await resp.json();
+              console.log("Connect response:", resp.status, result);
+
+              if (resp.status === 200) {
+                alert(`Connection request sent to ${alumniName}!`);
+                if (statusSpan) {
+                  statusSpan.textContent = "Pending";
+                  statusSpan.className = "status-badge status-pending";
+                }
+                btn.style.display = "none";
+              } else {
+                alert(result.detail || "Failed to send request.");
+                btn.textContent = "Connect";
+                btn.disabled = false;
+              }
+            } catch (err) {
+              console.error("Error sending connection request:", err);
+              alert("Error sending request. Is backend running?");
+              btn.textContent = "Connect";
+              btn.disabled = false;
+            }
+          });
+        });
+
+        // CHAT BUTTON HANDLERS
+        document.querySelectorAll(".chat-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const alumniId = btn.getAttribute("data-alumni-id");
+            const alumniName = btn.getAttribute("data-alumni-name");
+
+            localStorage.setItem("chat_alumni_id", alumniId);
+            localStorage.setItem("chat_alumni_name", alumniName);
+
+            window.location.href = "chat.html";
+          });
+        });
+
+        // EMAIL BUTTON HANDLERS
+        document.querySelectorAll(".email-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const alumniName = btn.getAttribute("data-alumni-name");
+            const alumniEmail = btn.getAttribute("data-alumni-email");
+
+            currentEmailAlumniName = alumniName;
+            currentEmailAlumniEmail = alumniEmail;
+
+            emailMentorLabel.textContent = `To: ${alumniName}`;
+            emailSubjectInput.value = "";
+            emailBodyInput.value = "";
+
+            emailModal.classList.remove("hidden");
+          });
+        });
+
+        // After rendering, load existing statuses
+        await loadConnectionStatus();
+
+      } catch (err) {
+        console.error("Error getting recommendations:", err);
+        statusMessage.textContent = "Error contacting backend. Is FastAPI running?";
+        statusMessage.style.color = "red";
+      }
+    });
+  </script>
+</body>
+</html>

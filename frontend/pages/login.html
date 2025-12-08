@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Login | MentorBridge</title>
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body class="auth-body">
+  <div class="auth-card">
+    <h2>Welcome Back 👋</h2>
+    <p class="auth-subtext">Login to continue your mentorship journey.</p>
+
+    <form id="loginForm">
+      <input type="email" id="email" placeholder="Email" required>
+      <input type="password" id="password" placeholder="Password" required>
+
+      <button type="submit" class="primary-btn">Login</button>
+    </form>
+
+    <p class="auth-footer">
+      New here? <a href="register.html">Create an account</a><br><br>
+      Are you an alumni? <a href="alumini_register.html">Register as alumni</a><br><br>
+      Back to  Home <a href="../index.html">Home</a>
+    </p>
+
+
+    <p id="loginMessage" class="message"></p>
+  </div>
+
+   <script>
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+      const messageBox = document.getElementById("loginMessage");
+      messageBox.textContent = "Checking credentials...";
+      messageBox.style.color = "#ffffffb0";
+
+      try {
+        const response = await fetch("http://127.0.0.1:8000/students/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        });
+
+        const result = await response.json();
+        console.log("Login response:", response.status, result);
+
+        if (response.status === 200) {
+          messageBox.textContent = "Login successful ✔";
+          messageBox.style.color = "lightgreen";
+
+          // Save ID for later pages
+          localStorage.setItem("student_id", result.id);
+          localStorage.setItem("student_name", result.name);
+
+          setTimeout(() => {
+            window.location.href = "dashboard.html";
+          }, 800);
+        } else {
+          messageBox.textContent = result.detail || "Login failed ❌";
+          messageBox.style.color = "red";
+        }
+      } catch (err) {
+        console.error("Error while logging in:", err);
+        messageBox.textContent = "Cannot reach backend. Is FastAPI running?";
+        messageBox.style.color = "red";
+      }
+    });
+  </script>
+</body>
+</html>

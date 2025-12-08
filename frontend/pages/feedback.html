@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Give Feedback | MentorBridge</title>
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body class="auth-body">
+  <div class="auth-card">
+    <h2>Mentorship Feedback ⭐</h2>
+    <p class="auth-subtext" id="feedbackSubtitle">
+      Share how helpful this alumni was for you.
+    </p>
+
+    <form id="feedbackForm">
+      <select id="rating" required>
+        <option value="">Select rating (1–5)</option>
+        <option value="1">1 - Poor</option>
+        <option value="2">2 - Okay</option>
+        <option value="3">3 - Good</option>
+        <option value="4">4 - Very Good</option>
+        <option value="5">5 - Excellent</option>
+      </select>
+
+      <textarea id="comment" placeholder="Write your feedback..." rows="4"></textarea>
+
+      <button type="submit" class="primary-btn">Submit Feedback</button>
+    </form>
+
+    <p class="auth-footer">
+      ← Back to <a href="dashboard.html">Dashboard</a>
+    </p>
+
+    <p id="feedbackMessage" class="message"></p>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const studentId = localStorage.getItem("student_id");
+      const alumniId = localStorage.getItem("feedback_alumni_id");
+      const alumniName = localStorage.getItem("feedback_alumni_name");
+
+      console.log("Feedback page IDs:", studentId, alumniId, alumniName);
+
+      const subtitle = document.getElementById("feedbackSubtitle");
+      const form = document.getElementById("feedbackForm");
+      const messageBox = document.getElementById("feedbackMessage");
+
+      // 1️⃣ If no student -> force login
+      if (!studentId) {
+        alert("Please login first.");
+        window.location.href = "login.html";
+        return;
+      }
+
+      // 2️⃣ If alumni missing -> show info instead of letting form work
+      if (!alumniId) {
+        subtitle.textContent = "No alumni selected. Go back and choose an alumni from recommendations.";
+        form.style.display = "none";
+        messageBox.textContent = "Return to dashboard and click 'Give Feedback' on an alumni card.";
+        messageBox.style.color = "orange";
+        return;
+      }
+
+      if (alumniName) {
+        subtitle.textContent = "How was your experience with " + alumniName + "?";
+      }
+      
+      // 3️⃣ Handle submit
+      form.addEventListener("submit", async function (e) {
+        e.preventDefault(); // prevent page refresh
+
+        const ratingValue = document.getElementById("rating").value;
+        const comment = document.getElementById("comment").value;
+
+        if (!ratingValue) {
+          messageBox.textContent = "Please select a rating.";
+          messageBox.style.color = "orange";
+          return;
+        }
+
+        const rating = parseFloat(ratingValue);
+        messageBox.textContent = "Submitting feedback...";
+        messageBox.style.color = "#ffffffc0";
+
+        try {
+          const response = await fetch("http://127.0.0.1:8000/feedback/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              student_id: parseInt(studentId),
+              alumni_id: parseInt(alumniId),
+              rating: rating,
+              comment: comment
+            }),
+          });
+
+          const result = await response.json();
+          console.log("Feedback result:", response.status, result);
+
+          if (response.status === 200) {
+            alert("Feedback submitted successfully!");
+            messageBox.textContent = "Thank you! Your feedback has been recorded ✔";
+            messageBox.style.color = "lightgreen";
+
+            // Clear stored alumni feedback context
+            localStorage.removeItem("feedback_alumni_id");
+            localStorage.removeItem("feedback_alumni_name");
+
+            setTimeout(function () {
+              window.location.href = "dashboard.html";
+            }, 1000);
+          } else {
+            messageBox.textContent = (result.detail || "Failed to submit feedback ❌");
+            messageBox.style.color = "red";
+          }
+        } catch (err) {
+          console.error("Error submitting feedback:", err);
+          messageBox.textContent = "Cannot reach backend. Is FastAPI running?";
+          messageBox.style.color = "red";
+        }
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Register | MentorBridge</title>
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+
+<body class="auth-body">
+  <div class="auth-card">
+    <h2>Create Your Account ✨</h2>
+    <p class="auth-subtext">Join MentorBridge and connect with alumni!</p>
+
+    <form id="registerForm">
+      <input id="name" type="text" placeholder="Full Name" required />
+
+      <input id="email" type="email" placeholder="Email Address" required />
+
+      <input id="password" type="password" placeholder="Create Password" required />
+
+      <input id="confirmPassword" type="password" placeholder="Confirm Password" required />
+
+      <textarea id="skills" rows="3" placeholder="Your Skills (Comma separated e.g., Python, ML, SQL)" ></textarea>
+
+      <button type="submit" class="primary-btn">Register</button>
+    </form>
+
+    <p class="auth-footer">
+      Already have an account? <a href="login.html">Login</a>
+    </p>
+
+    <p id="message" class="message"></p>
+  </div>
+
+  <script>
+    document.getElementById("registerForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const name = document.getElementById("name").value.trim();
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value.trim();
+      const confirmPassword = document.getElementById("confirmPassword").value.trim();
+      const skills = document.getElementById("skills").value.trim();
+
+      const messageEl = document.getElementById("message");
+
+      // Validate password
+      if (password !== confirmPassword) {
+        messageEl.textContent = "❌ Passwords do not match!";
+        messageEl.style.color = "red";
+        return;
+      }
+
+      messageEl.textContent = "Registering...";
+      messageEl.style.color = "#ffffffc0";
+
+      try {
+        const response = await fetch("http://127.0.0.1:8000/students/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name,
+            email,
+            password: password,
+            skills
+          }),
+        });
+
+        const result = await response.json();
+        console.log("Register response:", response.status, result);
+
+        if (response.status === 200 || response.status === 201) {
+          messageEl.textContent = "🎉 Registration successful! Redirecting to login...";
+          messageEl.style.color = "lightgreen";
+
+          alert("Account created successfully! Please login.");
+          
+          setTimeout(() => {
+            window.location.href = "login.html";
+          }, 800);
+        } else {
+          messageEl.textContent = result.detail || "Registration failed ❌";
+          messageEl.style.color = "red";
+        }
+
+      } catch (err) {
+        console.error("Error during registration:", err);
+        messageEl.textContent = "⚠ Cannot connect to backend.";
+        messageEl.style.color = "red";
+      }
+    });
+  </script>
+</body>
+</html>

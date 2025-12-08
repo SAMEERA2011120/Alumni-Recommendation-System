@@ -1,0 +1,25 @@
+
+
+
+fastapi==0.115.0
+uvicorn==0.30.0
+sqlalchemy==2.0.21
+pydantic==2.6.4
+pydantic-settings==2.1.0
+
+python-multipart==0.0.9
+
+pandas==2.2.0
+openpyxl==3.1.2
+
+email-validator==2.1.0
+
+requests==2.31.0
+
+# if using SQLite (default DB) - already built into Python
+
+# Optional AI support (Gemini API)
+google-generativeai==0.5.4
+
+# If using Alembic migrations in future:
+alembic==1.13.1
